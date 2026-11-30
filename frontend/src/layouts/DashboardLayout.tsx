@@ -86,27 +86,55 @@ export const DashboardLayout: React.FC = () => {
           }
         }
 
-        // Fetch cheque realization alerts
+        // Fetch cheque realization alerts (from 1 day before up to the realization date)
+        const today = new Date();
+        const todayStr = format(today, 'yyyy-MM-dd');
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
         const tomorrowStr = format(tomorrow, 'yyyy-MM-dd');
         
-        const { data: cheques } = await supabase
+        // 1. JAT settlement cheques
+        const { data: jatCheques } = await supabase
           .from('jat_settlements')
-          .select('id, amount, cheque_number, cheque_realize_date')
+          .select('id, amount, cheque_realize_date')
           .eq('payment_method', 'CHEQUE')
           .eq('status', 'PENDING')
+          .gte('cheque_realize_date', todayStr)
           .lte('cheque_realize_date', tomorrowStr);
 
-        if (cheques) {
-          cheques.forEach(c => {
+        if (jatCheques) {
+          jatCheques.forEach(c => {
+            const isToday = c.cheque_realize_date === todayStr;
             notifications.push({
-              id: `cq-${c.id}`,
+              id: `cq-jat-${c.id}`,
               type: 'CHEQUE_ALERT',
               title: 'Cheque Realization Alert',
-              message: `Cheque #${c.cheque_number || 'N/A'} for LKR ${Number(c.amount).toLocaleString(undefined, {minimumFractionDigits:2})} is due on ${c.cheque_realize_date}.`,
+              message: `JAT Holdings: LKR ${Number(c.amount).toLocaleString(undefined, {minimumFractionDigits:2})} is due on ${c.cheque_realize_date}${isToday ? ' (Today)' : ' (Tomorrow)'}.`,
               time: new Date().toISOString(),
               link: '/reports/jat_kitchen'
+            });
+          });
+        }
+
+        // 2. Supplier cheques
+        const { data: supplierCheques } = await supabase
+          .from('supplier_payments')
+          .select('id, amount, cheque_realize_date, suppliers(name)')
+          .ilike('payment_method', 'cheque')
+          .gte('cheque_realize_date', todayStr)
+          .lte('cheque_realize_date', tomorrowStr);
+
+        if (supplierCheques) {
+          supplierCheques.forEach((c: any) => {
+            const isToday = c.cheque_realize_date === todayStr;
+            const supplierName = c.suppliers?.name || 'Supplier';
+            notifications.push({
+              id: `cq-sup-${c.id}`,
+              type: 'CHEQUE_ALERT',
+              title: 'Cheque Realization Alert',
+              message: `${supplierName}: LKR ${Number(c.amount).toLocaleString(undefined, {minimumFractionDigits:2})} is due on ${c.cheque_realize_date}${isToday ? ' (Today)' : ' (Tomorrow)'}.`,
+              time: new Date().toISOString(),
+              link: '/suppliers'
             });
           });
         }
