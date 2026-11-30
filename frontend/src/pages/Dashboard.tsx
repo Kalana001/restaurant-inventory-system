@@ -260,8 +260,56 @@ export const Dashboard: React.FC = () => {
           }
         }
 
-        // 2. Fetch Kitchen movements for current month (includes Usage + Wastage, Damaged, Expired)
-        const [ { data: settledJatData }, { data: kitchenMoves }, { data: dailyPurchases }, { data: transCosts }, { data: jatExpenses } ] = await Promise.all([
+        // 2. Fetch JAT purchases (auto-paginate so all rows are fetched without 1,000 limit cutoff)
+        let fromJatDp = 0;
+        let moreJatDp = true;
+        while (moreJatDp) {
+          const { data: dpChunk, error: dpErr } = await supabase
+            .from('daily_purchases')
+            .select('total_cost')
+            .eq('department', 'JAT')
+            .range(fromJatDp, fromJatDp + 1000 - 1);
+
+          if (dpErr || !dpChunk || dpChunk.length === 0) {
+            moreJatDp = false;
+          } else {
+            dpChunk.forEach(row => {
+              totalJat += Number(row.total_cost || 0);
+            });
+            fromJatDp += 1000;
+            if (dpChunk.length < 1000) moreJatDp = false;
+          }
+        }
+
+        // 3. Fetch JAT transport costs (auto-paginate so all rows are fetched without 1,000 limit cutoff)
+        let fromJatTc = 0;
+        let moreJatTc = true;
+        while (moreJatTc) {
+          const { data: tcChunk, error: tcErr } = await supabase
+            .from('transportation_costs')
+            .select('cost')
+            .eq('department', 'JAT')
+            .range(fromJatTc, fromJatTc + 1000 - 1);
+
+          if (tcErr || !tcChunk || tcChunk.length === 0) {
+            moreJatTc = false;
+          } else {
+            tcChunk.forEach(row => {
+              totalJat += Number(row.cost || 0);
+            });
+            fromJatTc += 1000;
+            if (tcChunk.length < 1000) moreJatTc = false;
+          }
+        }
+
+        // 4. Fetch Kitchen movements for current month, JAT settlements, JAT expenses, and Kitchen purchases/transport
+        const [ 
+          { data: settledJatData }, 
+          { data: kitchenMoves }, 
+          { data: kitchenDailyPurchases }, 
+          { data: kitchenTransCosts }, 
+          { data: jatExpenses } 
+        ] = await Promise.all([
           supabase.from('jat_settlements').select('amount').neq('status', 'BOUNCED'),
           allKitchenReasonIds.length > 0
             ? supabase
@@ -271,24 +319,14 @@ export const Dashboard: React.FC = () => {
                 .in('reason_id', allKitchenReasonIds)
                 .gte('created_at', monthStartIso)
             : Promise.resolve({ data: [] }),
-          supabase.from('daily_purchases').select('total_cost, department, date'),
-          supabase.from('transportation_costs').select('cost, department, date'),
+          supabase.from('daily_purchases').select('total_cost, department, date').eq('department', 'KITCHEN').gte('date', monthStartStr),
+          supabase.from('transportation_costs').select('cost, department, date').eq('department', 'KITCHEN').gte('date', monthStartStr),
           supabase.from('expenses').select('total_amount').eq('category', 'JAT')
         ]);
         
         const settled = settledJatData?.reduce((sum, row) => sum + (Number(row.amount) || 0), 0) || 0;
         
-        // Add JAT purchases, trans costs, and expenses to totalJat
-        if (dailyPurchases) {
-          totalJat += dailyPurchases
-            .filter(dp => dp.department === 'JAT')
-            .reduce((sum, dp) => sum + (Number(dp.total_cost) || 0), 0);
-        }
-        if (transCosts) {
-          totalJat += transCosts
-            .filter(tc => tc.department === 'JAT')
-            .reduce((sum, tc) => sum + (Number(tc.cost) || 0), 0);
-        }
+        // Add JAT expenses to totalJat
         if (jatExpenses) {
           totalJat += jatExpenses
             .reduce((sum, exp) => sum + (Number(exp.total_amount) || 0), 0);
@@ -319,23 +357,19 @@ export const Dashboard: React.FC = () => {
           });
         }
         
-        if (dailyPurchases) {
-          dailyPurchases.forEach(dp => {
-            if (dp.department === 'KITCHEN') {
-              const cost = Number(dp.total_cost) || 0;
-              if (dp.date >= monthStartStr) mUsageKitchen += cost;
-              if (dp.date === todayStr) dUsageKitchen += cost;
-            }
+        if (kitchenDailyPurchases) {
+          kitchenDailyPurchases.forEach(dp => {
+            const cost = Number(dp.total_cost) || 0;
+            if (dp.date >= monthStartStr) mUsageKitchen += cost;
+            if (dp.date === todayStr) dUsageKitchen += cost;
           });
         }
         
-        if (transCosts) {
-          transCosts.forEach(tc => {
-            if (tc.department === 'KITCHEN') {
-              const cost = Number(tc.cost) || 0;
-              if (tc.date >= monthStartStr) mUsageKitchen += cost;
-              if (tc.date === todayStr) dUsageKitchen += cost;
-            }
+        if (kitchenTransCosts) {
+          kitchenTransCosts.forEach(tc => {
+            const cost = Number(tc.cost) || 0;
+            if (tc.date >= monthStartStr) mUsageKitchen += cost;
+            if (tc.date === todayStr) dUsageKitchen += cost;
           });
         }
 
