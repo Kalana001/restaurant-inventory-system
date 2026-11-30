@@ -96,7 +96,7 @@ export const DashboardLayout: React.FC = () => {
         // 1. JAT settlement cheques
         const { data: jatCheques } = await supabase
           .from('jat_settlements')
-          .select('id, amount, cheque_realize_date')
+          .select('id, amount, cheque_number, cheque_realize_date, notes')
           .eq('payment_method', 'CHEQUE')
           .eq('status', 'PENDING')
           .gte('cheque_realize_date', todayStr)
@@ -105,11 +105,23 @@ export const DashboardLayout: React.FC = () => {
         if (jatCheques) {
           jatCheques.forEach(c => {
             const isToday = c.cheque_realize_date === todayStr;
+            let refTag = '';
+            if (c.cheque_number?.trim()) {
+              refTag = ` (Cheque# ${c.cheque_number.trim()})`;
+            } else if (c.notes) {
+              try {
+                const parsed = JSON.parse(c.notes);
+                if (parsed.user_note?.trim()) {
+                  refTag = ` (Ref# ${parsed.user_note.trim()})`;
+                }
+              } catch (e) {}
+            }
+
             notifications.push({
               id: `cq-jat-${c.id}`,
               type: 'CHEQUE_ALERT',
               title: 'Cheque Realization Alert',
-              message: `JAT Holdings: LKR ${Number(c.amount).toLocaleString(undefined, {minimumFractionDigits:2})} is due on ${c.cheque_realize_date}${isToday ? ' (Today)' : ' (Tomorrow)'}.`,
+              message: `JAT Holdings${refTag}: LKR ${Number(c.amount).toLocaleString(undefined, {minimumFractionDigits:2})} is due on ${c.cheque_realize_date}${isToday ? ' (Today)' : ' (Tomorrow)'}.`,
               time: new Date().toISOString(),
               link: '/reports/jat_kitchen'
             });
@@ -119,7 +131,7 @@ export const DashboardLayout: React.FC = () => {
         // 2. Supplier cheques
         const { data: supplierCheques } = await supabase
           .from('supplier_payments')
-          .select('id, amount, cheque_realize_date, suppliers(name)')
+          .select('id, amount, cheque_realize_date, payment_number, reference_number, notes, po_id, purchase_orders(po_number), suppliers(name)')
           .ilike('payment_method', 'cheque')
           .gte('cheque_realize_date', todayStr)
           .lte('cheque_realize_date', tomorrowStr);
@@ -128,13 +140,32 @@ export const DashboardLayout: React.FC = () => {
           supplierCheques.forEach((c: any) => {
             const isToday = c.cheque_realize_date === todayStr;
             const supplierName = c.suppliers?.name || 'Supplier';
+
+            // Extract PO number or Reference number
+            let poNumber = c.purchase_orders?.po_number;
+            if (!poNumber && c.notes) {
+              const poMatch = c.notes.match(/PO-[A-Za-z0-9_-]+/i);
+              if (poMatch) poNumber = poMatch[0];
+            }
+
+            let refTag = '';
+            let targetLink = '/purchase-orders';
+            if (poNumber) {
+              refTag = ` (PO# ${poNumber})`;
+              targetLink = `/purchase-orders?search=${encodeURIComponent(poNumber)}`;
+            } else if (c.reference_number?.trim()) {
+              refTag = ` (Ref# ${c.reference_number.trim()})`;
+            } else if (c.payment_number?.trim()) {
+              refTag = ` (Pay# ${c.payment_number.trim()})`;
+            }
+
             notifications.push({
               id: `cq-sup-${c.id}`,
               type: 'CHEQUE_ALERT',
               title: 'Cheque Realization Alert',
-              message: `${supplierName}: LKR ${Number(c.amount).toLocaleString(undefined, {minimumFractionDigits:2})} is due on ${c.cheque_realize_date}${isToday ? ' (Today)' : ' (Tomorrow)'}.`,
+              message: `${supplierName}${refTag}: LKR ${Number(c.amount).toLocaleString(undefined, {minimumFractionDigits:2})} is due on ${c.cheque_realize_date}${isToday ? ' (Today)' : ' (Tomorrow)'}.`,
               time: new Date().toISOString(),
-              link: '/suppliers'
+              link: targetLink
             });
           });
         }

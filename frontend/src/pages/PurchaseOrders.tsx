@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -13,10 +14,11 @@ import {
 
 export const PurchaseOrders: React.FC = () => {
   const { user, hasPermission } = useAuth();
+  const [searchParams] = useSearchParams();
 
   const [pos, setPos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
 
   // Pagination
   const [page, setPage] = useState(1);
@@ -167,6 +169,14 @@ export const PurchaseOrders: React.FC = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    const q = searchParams.get('search');
+    if (q !== null && q !== search) {
+      setSearch(q);
+      setPage(1);
+    }
+  }, [searchParams]);
 
   useEffect(() => { fetchPOs(); }, [page, pageSize, search]);
 
