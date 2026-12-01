@@ -349,8 +349,8 @@ export const PersonalExpenses: React.FC = () => {
     const settledTotal = ovinS + hnbS + bocS;
     const settledCount = ovinSCnt + hnbSCnt + bocSCnt;
 
-    // True Profit Formula: Operating Profit - Home Expenses + All Settled Reimbursements
-    const trueProfit = operatingProfit - homeSum + settledTotal;
+    // True Profit Formula: Operating Profit - Home Personal Expenses (Ovin drawings/settlements are loan tracking, not profit)
+    const trueProfit = operatingProfit - homeSum;
 
     return {
       totalHome: homeSum,
@@ -918,8 +918,6 @@ export const PersonalExpenses: React.FC = () => {
             <span>Op. Profit: LKR {formatCurrency(operatingProfit)}</span>
             <span>•</span>
             <span>Home: -{formatCurrency(totalHome)}</span>
-            <span>•</span>
-            <span>Settled: +{formatCurrency(totalSettled)}</span>
           </div>
         </div>
       </div>

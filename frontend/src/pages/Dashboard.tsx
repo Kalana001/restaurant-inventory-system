@@ -40,7 +40,7 @@ export const Dashboard: React.FC = () => {
   const [realTimeInventoryValue, setRealTimeInventoryValue] = useState(0);
   const [lowStockCount, setLowStockCount] = useState<number>(0);
   const [trueProfit, setTrueProfit] = useState<number>(0);
-  const [trueProfitBreakdown, setTrueProfitBreakdown] = useState({ opProfit: 0, home: 0, settled: 0 });
+  const [trueProfitBreakdown, setTrueProfitBreakdown] = useState({ opProfit: 0, home: 0 });
 
   // Calendar Tracker State
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
@@ -206,8 +206,8 @@ export const Dashboard: React.FC = () => {
           } catch (e) {}
         });
 
+        // Home expenses reduce True Profit; Ovin drawings/settlements are loan tracking only
         let totalHome = 0;
-        let totalSettled = 0;
         (personalExpensesData || []).forEach(row => {
           const amt = Number(row.total_amount) || 0;
           let desc: any = {};
@@ -217,21 +217,17 @@ export const Dashboard: React.FC = () => {
             row.expense_type === 'PERSONAL_HNB_OVIN' ? 'HNB_OVIN' : 
             row.expense_type === 'PERSONAL_BOC_OVIN' ? 'BOC_OVIN' : 'OVIN'
           );
-          const isSettled = Boolean(desc.is_settled || row.status === 'PAID');
 
           if (pType === 'HOME') {
             totalHome += amt;
-          } else {
-            if (isSettled) totalSettled += amt;
           }
         });
 
-        const calculatedTrueProfit = totalOpProfit - totalHome + totalSettled;
+        const calculatedTrueProfit = totalOpProfit - totalHome;
         setTrueProfit(calculatedTrueProfit);
         setTrueProfitBreakdown({
           opProfit: totalOpProfit,
-          home: totalHome,
-          settled: totalSettled
+          home: totalHome
         });
 
         // 1. Fetch JAT movements (auto-paginate so all rows are fetched without 1,000 limit cutoff)
@@ -456,8 +452,6 @@ export const Dashboard: React.FC = () => {
           <span>Op: LKR {Number(trueProfitBreakdown.opProfit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           <span>•</span>
           <span className="text-purple-600 font-semibold">Home: -{Number(trueProfitBreakdown.home).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-          <span>•</span>
-          <span className="text-emerald-600 font-semibold">Settled: +{Number(trueProfitBreakdown.settled).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
         </div>
       ),
       icon: <TrendingUp size={24} className={trueProfit >= 0 ? "text-emerald-600" : "text-rose-600"} />,
