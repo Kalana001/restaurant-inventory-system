@@ -521,6 +521,7 @@ export const Expenses: React.FC = () => {
                     <option value="WATER">Water Bill</option>
                     <option value="SALARY">Salary</option>
                     <option value="RENT">Rent</option>
+                    <option value="INCOME_TAX">Income Tax</option>
                     <option value="OTHER">Other</option>
                   </select>
                 </div>
@@ -689,6 +690,7 @@ export const Expenses: React.FC = () => {
                     <option value="WATER">Water Bill</option>
                     <option value="SALARY">Salary</option>
                     <option value="RENT">Rent</option>
+                    <option value="INCOME_TAX">Income Tax</option>
                     <option value="OTHER">Other</option>
                   </select>
                 </div>
