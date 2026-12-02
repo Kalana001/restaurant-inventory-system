@@ -53,7 +53,7 @@ export const DashboardLayout: React.FC = () => {
           const lowStockList: any[] = [];
           items.forEach(item => {
             const currentStock = item.batches
-              ?.filter((b: any) => b.status === 'ACTIVE')
+              ?.filter((b: any) => b.status === 'ACTIVE' && Number(b.available_qty || 0) > 0)
               .reduce((sum: number, b: any) => sum + Number(b.available_qty || 0), 0) || 0;
 
             if (Number(item.reorder_level) > 0 && currentStock <= Number(item.reorder_level)) {

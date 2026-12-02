@@ -365,12 +365,12 @@ export const approveStockMovement = async (req: Request, res: Response, next: Ne
           throw new BadRequestError('Insufficient stock in selected batch to finalize adjustment.');
         }
 
-        // Subtract stock
+        // Subtract stock (clamped at 0 for floating-point safety)
         await supabase
           .from('batches')
           .update({
-            current_qty: Number(batch.current_qty) - Number(movement.quantity),
-            available_qty: Number(batch.available_qty) - Number(movement.quantity)
+            current_qty: Math.max(0, Number(batch.current_qty) - Number(movement.quantity)),
+            available_qty: Math.max(0, Number(batch.available_qty) - Number(movement.quantity))
           })
           .eq('id', movement.batch_id);
       } else if (movement.type === 'STOCK_IN') {

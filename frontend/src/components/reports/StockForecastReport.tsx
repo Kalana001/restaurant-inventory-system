@@ -171,10 +171,10 @@ export const StockForecastReport: React.FC = () => {
         const catName = item.categories?.name || 'Uncategorized';
         catSet.add(catName);
 
-        // Sum current stock across active batches
-        const currentStock = (item.batches || []).reduce((sum: number, b: any) => {
-          return sum + (Number(b.available_qty) || 0);
-        }, 0);
+        // Sum current stock across active positive batches (matching Stock Out & Valuation)
+        const currentStock = (item.batches || [])
+          .filter((b: any) => b.status === 'ACTIVE' && Number(b.available_qty || 0) > 0)
+          .reduce((sum: number, b: any) => sum + Number(b.available_qty || 0), 0);
 
         // Usage calculations (Overall & Kitchen)
         const kitchenData = kitchenUsageMap[item.id];

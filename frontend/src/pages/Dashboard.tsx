@@ -158,8 +158,8 @@ export const Dashboard: React.FC = () => {
           const rol = Number(item.reorder_level) || 0;
           if (rol > 0) {
             const currentStock = (item.batches || [])
-              .filter((b: any) => b.status === 'ACTIVE')
-              .reduce((sum: number, b: any) => sum + (Number(b.available_qty) || 0), 0);
+              .filter((b: any) => b.status === 'ACTIVE' && Number(b.available_qty || 0) > 0)
+              .reduce((sum: number, b: any) => sum + Number(b.available_qty || 0), 0);
             if (currentStock <= rol) {
               lowCount++;
             }

@@ -148,10 +148,10 @@ export const ReorderLevels: React.FC = () => {
         const catName = item.categories?.name || 'Uncategorized';
         catSet.add(catName);
 
-        // Sum current stock across active batches
+        // Sum current stock across active positive batches (matching Stock Out & Valuation)
         const currentStock = (item.batches || [])
-          .filter((b: any) => b.status === 'ACTIVE')
-          .reduce((sum: number, b: any) => sum + (Number(b.available_qty) || 0), 0);
+          .filter((b: any) => b.status === 'ACTIVE' && Number(b.available_qty || 0) > 0)
+          .reduce((sum: number, b: any) => sum + Number(b.available_qty || 0), 0);
 
         const currentReorderLevel = Number(item.reorder_level) || 0;
         initialInputs[item.id] = String(currentReorderLevel);
