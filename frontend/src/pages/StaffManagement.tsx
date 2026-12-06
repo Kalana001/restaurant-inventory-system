@@ -83,8 +83,8 @@ export interface SalaryRecord {
 }
 
 export const StaffManagement: React.FC = () => {
-  // Navigation tabs: 'ATTENDANCE' | 'PAST_ATTENDANCE' | 'SALARIES' | 'STAFF'
-  const [activeTab, setActiveTab] = useState<'ATTENDANCE' | 'PAST_ATTENDANCE' | 'SALARIES' | 'STAFF'>('ATTENDANCE');
+  // Navigation tabs: 'ATTENDANCE' | 'PAST_ATTENDANCE' | 'SALARIES' | 'SALARY_HISTORY' | 'STAFF'
+  const [activeTab, setActiveTab] = useState<'ATTENDANCE' | 'PAST_ATTENDANCE' | 'SALARIES' | 'SALARY_HISTORY' | 'STAFF'>('ATTENDANCE');
 
   // Shared state
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
@@ -128,6 +128,16 @@ export const StaffManagement: React.FC = () => {
   const [salaryReasonDetails, setSalaryReasonDetails] = useState<string>('');
   const [savingSalary, setSavingSalary] = useState<boolean>(false);
   const [recentSalaries, setRecentSalaries] = useState<(SalaryRecord & { staff_members?: { name: string; role: string } })[]>([]);
+
+  // -------------------------------------------------------------
+  // TAB 2B: SALARY HISTORY (ALL WORKERS & PAST MONTHS) STATE
+  // -------------------------------------------------------------
+  const [histMonthMode, setHistMonthMode] = useState<'ALL' | 'PAYMENT_DATE' | 'FOR_MONTH'>('ALL');
+  const [histMonth, setHistMonth] = useState<string>(format(new Date(), 'yyyy-MM'));
+  const [histWorkerFilter, setHistWorkerFilter] = useState<string>('ALL');
+  const [histReasonFilter, setHistReasonFilter] = useState<string>('ALL');
+  const [salaryHistoryRecords, setSalaryHistoryRecords] = useState<(SalaryRecord & { staff_members?: { name: string; role: string } })[]>([]);
+  const [loadingSalaryHistory, setLoadingSalaryHistory] = useState<boolean>(false);
 
   // -------------------------------------------------------------
   // TAB 3: NEW STAFF MEMBER MODAL
@@ -234,9 +244,32 @@ export const StaffManagement: React.FC = () => {
     }
   };
 
+  // 5. Fetch Full Salary History (for Salary History tab)
+  const fetchSalaryHistory = async () => {
+    setLoadingSalaryHistory(true);
+    try {
+      const { data, error } = await supabase
+        .from('staff_salaries')
+        .select('*, staff_members(name, role)')
+        .order('date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(500);
+
+      if (error) throw error;
+      setSalaryHistoryRecords(data || []);
+    } catch (err: any) {
+      console.error('Failed to load salary history:', err);
+    } finally {
+      setLoadingSalaryHistory(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === 'PAST_ATTENDANCE' && pastMonth) {
       fetchPastAttendance(pastMonth);
+    }
+    if (activeTab === 'SALARY_HISTORY') {
+      fetchSalaryHistory();
     }
   }, [activeTab, pastMonth]);
 
@@ -661,6 +694,18 @@ export const StaffManagement: React.FC = () => {
         >
           <DollarSign size={15} />
           Staff Salaries & Advances
+        </button>
+
+        <button
+          onClick={() => setActiveTab('SALARY_HISTORY')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            activeTab === 'SALARY_HISTORY'
+              ? 'bg-primary text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Clock size={15} />
+          Salary History
         </button>
 
         <button
@@ -1232,6 +1277,172 @@ export const StaffManagement: React.FC = () => {
       )}
 
       {/* ========================================================================= */}
+      {/* TAB 2B: SALARY HISTORY (ALL WORKERS & PAST MONTHS) */}
+      {/* ========================================================================= */}
+      {activeTab === 'SALARY_HISTORY' && (() => {
+        const filteredHistory = salaryHistoryRecords.filter(sal => {
+          if (histWorkerFilter !== 'ALL' && sal.staff_id !== histWorkerFilter) return false;
+          if (histReasonFilter !== 'ALL' && sal.reason_type !== histReasonFilter) return false;
+          if (histMonthMode === 'PAYMENT_DATE' && histMonth && sal.date.slice(0, 7) !== histMonth) return false;
+          if (histMonthMode === 'FOR_MONTH' && histMonth && parseSalaryDetails(sal).salaryMonth !== histMonth) return false;
+          return true;
+        });
+
+        const filteredTotal = filteredHistory.reduce((sum, s) => sum + Number(s.amount || 0), 0);
+
+        return (
+          <div className="space-y-6">
+            {/* Filter Bar */}
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-end justify-between gap-4">
+              <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Filter Period</label>
+                  <select
+                    value={histMonthMode}
+                    onChange={e => setHistMonthMode(e.target.value as any)}
+                    className="px-3 py-1.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20 bg-white"
+                  >
+                    <option value="ALL">All Months</option>
+                    <option value="FOR_MONTH">By Salary For Month</option>
+                    <option value="PAYMENT_DATE">By Payment Date Month</option>
+                  </select>
+                </div>
+
+                {histMonthMode !== 'ALL' && (
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Month</label>
+                    <input
+                      type="month"
+                      value={histMonth}
+                      onChange={e => setHistMonth(e.target.value)}
+                      className="px-3 py-1.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Worker</label>
+                  <select
+                    value={histWorkerFilter}
+                    onChange={e => setHistWorkerFilter(e.target.value)}
+                    className="px-3 py-1.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20 bg-white"
+                  >
+                    <option value="ALL">All Workers</option>
+                    {staffList.map(w => (
+                      <option key={w.id} value={w.id}>{w.name} ({w.role})</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Reason</label>
+                  <select
+                    value={histReasonFilter}
+                    onChange={e => setHistReasonFilter(e.target.value)}
+                    className="px-3 py-1.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-primary/20 bg-white"
+                  >
+                    <option value="ALL">All Reasons</option>
+                    <option value="DAILY_WAGE">Daily Wage</option>
+                    <option value="ADVANCE">Advance</option>
+                    <option value="MONTHLY_SALARY">Monthly Salary</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-emerald-800">
+                  Total Paid: LKR {formatLKR(filteredTotal)} ({filteredHistory.length})
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchSalaryHistory}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  <RefreshCw size={13} className={loadingSalaryHistory ? 'animate-spin' : ''} />
+                  Refresh
+                </button>
+              </div>
+            </div>
+
+            {/* Full Payment History Table */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto max-h-[540px] overflow-y-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase sticky top-0">
+                    <tr>
+                      <th className="px-4 py-3">Payment Date</th>
+                      <th className="px-4 py-3">Worker</th>
+                      <th className="px-4 py-3">Reason &amp; Month</th>
+                      <th className="px-4 py-3">Method</th>
+                      <th className="px-4 py-3 text-right">Amount</th>
+                      <th className="px-4 py-3 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {loadingSalaryHistory ? (
+                      <tr><td colSpan={6} className="text-center py-10 text-slate-400">Loading salary history...</td></tr>
+                    ) : filteredHistory.length === 0 ? (
+                      <tr><td colSpan={6} className="text-center py-10 text-slate-400">No salary payments match the selected filters.</td></tr>
+                    ) : (
+                      filteredHistory.map(sal => {
+                        const { salaryMonth, note } = parseSalaryDetails(sal);
+                        return (
+                          <tr key={sal.id} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">
+                              {format(parseISO(sal.date), 'dd MMM yyyy')}
+                            </td>
+                            <td className="px-4 py-3 font-bold text-slate-800">
+                              {sal.staff_members?.name || 'Worker'}
+                              <span className="block text-[11px] font-normal text-slate-400">
+                                {sal.staff_members?.role}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold text-[10px] border border-blue-200">
+                                  {sal.reason_type.replace('_', ' ')}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[10px] border border-indigo-200">
+                                  For {formatMonthLabel(salaryMonth)}
+                                </span>
+                              </div>
+                              {note && (
+                                <p className="text-[11px] text-slate-500 mt-0.5">{note}</p>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-slate-600 font-semibold text-[11px]">
+                              {sal.payment_method.replace('_', ' ')}
+                            </td>
+                            <td className="px-4 py-3 text-right font-extrabold text-slate-800 whitespace-nowrap">
+                              LKR {formatLKR(Number(sal.amount))}
+                            </td>
+                            <td className="px-4 py-3 text-center">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await handleDeleteSalary(sal.id);
+                                  fetchSalaryHistory();
+                                }}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
+                                title="Delete payment"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ========================================================================= */}
       {/* TAB 3: WORKERS ROSTER & DIRECTORY */}
       {/* ========================================================================= */}
       {activeTab === 'STAFF' && (
@@ -1533,12 +1744,34 @@ export const StaffManagement: React.FC = () => {
                 <div className="text-center py-10 text-slate-400">Loading worker records...</div>
               ) : (
                 <>
-                  {/* Salary History */}
+                  {/* Salary History (Last 5 Transactions) */}
                   <div>
-                    <h4 className="font-bold text-slate-800 mb-2 flex items-center gap-1.5">
-                      <DollarSign size={15} className="text-primary" />
-                      Salary & Advance History
-                    </h4>
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
+                        <DollarSign size={15} className="text-primary" />
+                        Salary &amp; Advance History
+                        {staffSalaryHistory.length > 0 && (
+                          <span className="text-[10px] font-semibold text-slate-400">
+                            (Last {Math.min(5, staffSalaryHistory.length)} of {staffSalaryHistory.length})
+                          </span>
+                        )}
+                      </h4>
+                      {staffSalaryHistory.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const wId = selectedStaff.id;
+                            setSelectedStaff(null);
+                            setHistWorkerFilter(wId);
+                            setHistMonthMode('ALL');
+                            setActiveTab('SALARY_HISTORY');
+                          }}
+                          className="text-[11px] font-bold text-primary hover:underline flex items-center gap-0.5"
+                        >
+                          View All History <ChevronRight size={13} />
+                        </button>
+                      )}
+                    </div>
                     {staffSalaryHistory.length === 0 ? (
                       <p className="text-slate-400 italic">No salary payments recorded for this worker.</p>
                     ) : (
@@ -1553,7 +1786,7 @@ export const StaffManagement: React.FC = () => {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
-                            {staffSalaryHistory.map(h => {
+                            {staffSalaryHistory.slice(0, 5).map(h => {
                               const { salaryMonth, note } = parseSalaryDetails(h);
                               return (
                                 <tr key={h.id} className="hover:bg-slate-50/70">
