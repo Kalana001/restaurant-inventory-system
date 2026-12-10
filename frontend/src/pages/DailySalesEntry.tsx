@@ -174,7 +174,47 @@ export const DailySalesEntry: React.FC = () => {
         return a.item_code.localeCompare(b.item_code);
       });
 
-      setMenuItems(all);
+      // Ensure every menu item maps to a real UUID in menu_items (sku = MENU-<item_code>)
+      const { data: existingDbItems } = await supabase
+        .from('menu_items')
+        .select('id, sku')
+        .ilike('sku', 'MENU-%');
+
+      const skuToUuid: Record<string, string> = {};
+      (existingDbItems || []).forEach((row: any) => {
+        if (row.sku) skuToUuid[row.sku] = row.id;
+      });
+
+      const missingDbItems = all
+        .filter(item => !skuToUuid[`MENU-${item.item_code}`])
+        .map(item => ({
+          name: item.name,
+          sku: `MENU-${item.item_code}`,
+          selling_price: Number(item.restaurant_price) || 0,
+          active: item.is_active ?? true
+        }));
+
+      if (missingDbItems.length > 0) {
+        const { data: insertedRows, error: syncErr } = await supabase
+          .from('menu_items')
+          .insert(missingDbItems)
+          .select('id, sku');
+
+        if (syncErr) {
+          console.error('Failed to sync menu_items UUIDs:', syncErr);
+        } else {
+          (insertedRows || []).forEach((row: any) => {
+            if (row.sku) skuToUuid[row.sku] = row.id;
+          });
+        }
+      }
+
+      const resolvedItems = all.map(item => ({
+        ...item,
+        id: skuToUuid[`MENU-${item.item_code}`] || item.id
+      }));
+
+      setMenuItems(resolvedItems);
     } catch (err: any) {
       console.error('Error in fetchMenuItemsAndPrices:', err);
     } finally {
@@ -198,7 +238,8 @@ export const DailySalesEntry: React.FC = () => {
         try {
           const p = JSON.parse(pnlData.description || '{}');
           setPnlCash(Number(p.incomeCash) || 0);
-          setPnlCard(Number(p.incomeCard) || 0);
+          // Compare against gross card sales (before 2.5% bank fee deduction)
+          setPnlCard(Number(p.incomeCardGross ?? p.incomeCard) || 0);
           setPnlPickme(Number(p.incomePickme) || 0);
         } catch {
           setPnlCash(0);
@@ -601,8 +642,20 @@ export const DailySalesEntry: React.FC = () => {
       await saveChannelPrices(updatedPricesMap);
       setChannelPrices(updatedPricesMap);
 
+      const { data: dbInserted } = await supabase
+        .from('menu_items')
+        .insert({
+          name: trimmedName,
+          sku: `MENU-${trimmedCode}`,
+          selling_price: restNum,
+          active: true
+        })
+        .select('id')
+        .maybeSingle();
+
       const newItem: MenuItem = {
         ...newCustomItem,
+        id: dbInserted?.id || newCustomItem.id,
         current_price: salesChannel === 'RESTAURANT' ? restNum : pickNum
       };
 

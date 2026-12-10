@@ -729,12 +729,13 @@ export const ProfitAndLoss: React.FC = () => {
     const epfEtf = records.reduce((s, r) => s + r.expenseEpfEtf, 0);
     const bankCharges = records.reduce((s, r) => s + r.expenseBankCharges, 0);
 
-    // Calculate total net difference between (Cash+Card+PickMe) and (Restaurant + PickMe Item Sales)
+    // Calculate total net difference between (Cash + Gross Card + PickMe) and (Restaurant + PickMe Item Sales)
     let totalMonthlyDiff = 0;
     records.forEach(r => {
       const sales = monthlySalesMap[r.date];
       if (sales && (sales.restAmount > 0 || sales.pickmeAmount > 0)) {
-        const cashCardDiff = (r.incomeCash + r.incomeCard) - sales.restAmount;
+        const grossCard = r.incomeCardGross || r.incomeCard;
+        const cashCardDiff = (r.incomeCash + grossCard) - sales.restAmount;
         const pickmeDiff = r.incomePickme - sales.pickmeAmount;
         totalMonthlyDiff += (cashCardDiff + pickmeDiff);
       }
@@ -1683,7 +1684,8 @@ export const ProfitAndLoss: React.FC = () => {
                                  return <span className="text-slate-400 font-normal text-[11px]">No Qty</span>;
                               }
 
-                              const cashCardDiff = (rec.incomeCash + rec.incomeCard) - sales.restAmount;
+                              const grossCard = rec.incomeCardGross || rec.incomeCard;
+                              const cashCardDiff = (rec.incomeCash + grossCard) - sales.restAmount;
                               const pickmeDiff = rec.incomePickme - sales.pickmeAmount;
                               const combinedDiff = cashCardDiff + pickmeDiff;
                               const isExact = Math.abs(combinedDiff) < 0.01;
