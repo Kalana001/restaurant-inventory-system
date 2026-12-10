@@ -525,10 +525,10 @@ export const StaffManagement: React.FC = () => {
       .filter(s => parseSalaryDetails(s).salaryMonth === currMonthStr)
       .reduce((sum, s) => sum + Number(s.amount), 0);
 
-    // Current month wage calculation based on daily rate
+    // Current month wage calculation based on daily rate (negative = overpaid)
     const dailyRate = selectedStaff?.default_daily_rate ?? 0;
     const wagesEarned = (presentDays * dailyRate) + (halfDays * dailyRate);
-    const balanceDue = Math.max(0, wagesEarned - totalPaid);
+    const balanceDue = wagesEarned - totalPaid;
 
     // Previous month unpaid check for daily-rate workers
     const prevPresentDays = staffPrevAttendanceHistory.filter(a => a.status === 'PRESENT').length;
@@ -1684,10 +1684,12 @@ export const StaffManagement: React.FC = () => {
                       <span className="text-emerald-700 text-sm">LKR {formatLKR(staffStats.totalPaid)}</span>
                     </div>
                     <div className="text-slate-300 text-lg font-light">=</div>
-                    <div className={`text-right px-3 py-1.5 rounded-xl border ${staffStats.balanceDue > 0 ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'}`}>
-                      <span className="text-slate-500 font-semibold block text-[10px] uppercase tracking-wider">Balance Due</span>
-                      <span className={`text-sm font-black ${staffStats.balanceDue > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                        LKR {formatLKR(staffStats.balanceDue)}
+                    <div className={`text-right px-3 py-1.5 rounded-xl border ${staffStats.balanceDue !== 0 ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'}`}>
+                      <span className="text-slate-500 font-semibold block text-[10px] uppercase tracking-wider">
+                        {staffStats.balanceDue < 0 ? 'Overpaid' : 'Balance Due'}
+                      </span>
+                      <span className={`text-sm font-black ${staffStats.balanceDue !== 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                        {staffStats.balanceDue < 0 ? '-' : ''}LKR {formatLKR(Math.abs(staffStats.balanceDue))}
                       </span>
                     </div>
                   </div>
