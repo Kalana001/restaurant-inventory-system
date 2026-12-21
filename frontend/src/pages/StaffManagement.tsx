@@ -1684,11 +1684,23 @@ export const StaffManagement: React.FC = () => {
                       <span className="text-emerald-700 text-sm">LKR {formatLKR(staffStats.totalPaid)}</span>
                     </div>
                     <div className="text-slate-300 text-lg font-light">=</div>
-                    <div className={`text-right px-3 py-1.5 rounded-xl border ${staffStats.balanceDue !== 0 ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'}`}>
+                    <div className={`text-right px-3 py-1.5 rounded-xl border ${
+                      staffStats.balanceDue < 0
+                        ? 'bg-rose-50 border-rose-200'
+                        : staffStats.balanceDue > 0
+                        ? 'bg-emerald-50 border-emerald-200'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}>
                       <span className="text-slate-500 font-semibold block text-[10px] uppercase tracking-wider">
-                        {staffStats.balanceDue < 0 ? 'Overpaid' : 'Balance Due'}
+                        {staffStats.balanceDue < 0 ? 'Overpaid' : staffStats.balanceDue > 0 ? 'Balance Due' : 'Settled'}
                       </span>
-                      <span className={`text-sm font-black ${staffStats.balanceDue !== 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                      <span className={`text-sm font-black ${
+                        staffStats.balanceDue < 0
+                          ? 'text-rose-600'
+                          : staffStats.balanceDue > 0
+                          ? 'text-emerald-600'
+                          : 'text-slate-700'
+                      }`}>
                         {staffStats.balanceDue < 0 ? '-' : ''}LKR {formatLKR(Math.abs(staffStats.balanceDue))}
                       </span>
                     </div>
